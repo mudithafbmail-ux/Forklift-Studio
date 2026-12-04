@@ -1,1 +1,643 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Forklift Studio | 3D Forklift Simulator</title>
+<style>
+:root{color-scheme:dark;--bg:#090d12;--panel:#111821;--panel2:#17212c;--line:#283543;--muted:#8fa0b2;--text:#edf3f8;--accent:#f5b82e;--green:#67d6a3}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:14px/1.4 Inter,Segoe UI,Arial,sans-serif}
+button{font:inherit;color:inherit;border:1px solid var(--line);background:#18232e;border-radius:8px;padding:9px 12px;cursor:pointer}
+button:hover{border-color:var(--accent);background:#202d39}button.active{background:#5b4517;border-color:var(--accent);color:#ffe4a0}
+.app{height:100%;display:grid;grid-template-rows:58px 1fr 36px;gap:10px;padding:10px}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:0 16px;background:var(--panel);border:1px solid var(--line);border-radius:11px}
+.brand{display:flex;align-items:center;gap:11px;font-weight:800;letter-spacing:1.5px}.logo{width:36px;height:31px;border-radius:8px;background:var(--accent);color:#17130a;display:grid;place-items:center;font-weight:900;font-size:12px;letter-spacing:-.5px}
+.brand small{display:block;color:var(--muted);font-size:9px;letter-spacing:2px;font-weight:600}
+.status{display:flex;gap:15px;align-items:center;color:var(--muted);font-size:11px}.live{color:var(--green);font-weight:800;letter-spacing:1px}
+.workspace{min-height:0;display:grid;grid-template-columns:minmax(0,1.75fr) minmax(350px,.9fr);gap:10px}
+.viewport-panel,.engineering{background:var(--panel);border:1px solid var(--line);border-radius:11px;min-height:0;overflow:hidden}
+.viewport-panel{display:grid;grid-template-rows:43px 1fr auto}
+.panel-head{display:flex;align-items:center;justify-content:space-between;padding:0 13px;border-bottom:1px solid var(--line);font-size:11px;font-weight:800;letter-spacing:1.2px}
+.panel-head span:last-child{color:var(--muted);font-weight:500;letter-spacing:0}
+#viewport{position:relative;min-height:0;background:radial-gradient(ellipse at 50% 35%,#273744,#0b1118 72%)}
+#viewport canvas{display:block;width:100%;height:100%}
+.hud{position:absolute;left:13px;top:12px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.hud-chip{background:#080d12d9;border:1px solid #53617080;border-radius:6px;padding:6px 9px;font-size:10px;color:#c9d5df}
+.hud-chip strong{color:var(--accent);margin-left:7px}
+.controls{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-top:1px solid var(--line);background:#0e151d}
+.key-help{display:flex;gap:6px;flex-wrap:wrap;color:var(--muted);font-size:10px}.key{padding:3px 6px;border:1px solid #3b4b5b;border-radius:4px;color:#e5edf5;background:#17222d;font-weight:800;font-style:normal}
+.camera-buttons{display:flex;gap:5px}.camera-buttons button{font-size:10px;padding:7px 9px}
+.engineering{display:flex;flex-direction:column;overflow:auto}
+.eng-head{padding:13px 15px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.eng-head h2{font-size:13px;letter-spacing:1.1px;margin:0}.eng-head small{color:var(--muted);font-size:10px}
+.section{padding:12px 14px;border-bottom:1px solid var(--line)}
+.section-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;color:#aebdca;font-size:10px;font-weight:800;letter-spacing:1.2px}
+.diagram-wrap{background:#0b1118;border:1px solid #253341;border-radius:8px;padding:7px}
+#diagram{width:100%;height:auto;display:block}
+.metric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.metric{background:var(--panel2);border:1px solid #263442;border-radius:7px;padding:8px 9px;min-width:0}
+.metric label{display:block;color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.7px;margin-bottom:4px}
+.metric strong{font-size:17px;font-variant-numeric:tabular-nums;letter-spacing:.2px}.unit{font-size:10px;color:var(--muted);font-weight:500}
+.axes{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.axis{padding:8px;background:var(--panel2);border-radius:7px;border:1px solid #263442}.axis label{font-size:9px;color:var(--muted)}.axis strong{display:block;font-size:14px;font-variant-numeric:tabular-nums;margin-top:4px}
+.range-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin:9px 0 3px;font-size:10px;color:var(--muted)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.footer{display:flex;align-items:center;justify-content:space-between;padding:0 12px;color:var(--muted);font-size:10px}
+.footer b{color:#dce5ec;font-weight:600}
+@media(max-width:900px){html,body{overflow:auto}.app{height:auto;min-height:100%;grid-template-rows:55px auto 30px}.workspace{grid-template-columns:1fr}.viewport-panel{height:62vh;min-height:430px}.engineering{max-height:none}.status{gap:7px}.status .hide-mobile{display:none}}
+@media(max-width:560px){.app{padding:6px;gap:6px}.topbar{padding:0 9px}.brand{font-size:12px}.workspace{gap:6px}.viewport-panel{height:55vh;min-height:380px;grid-template-rows:40px 1fr auto}.controls{align-items:flex-start;flex-direction:column}.camera-buttons{width:100%}.camera-buttons button{flex:1}.metric{padding:7px}.metric strong{font-size:15px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="topbar">
+  <div class="brand"><div class="logo">FS</div><div>FORKLIFT STUDIO<small>INDUSTRIAL VEHICLE SIMULATOR</small></div></div>
+  <div class="status"><span class="live">● SIMULATION ACTIVE</span><span class="hide-mobile">REAR-AXLE STEERING</span><span id="clock">00:00:00</span></div>
+</header>
+<main class="workspace">
+  <section class="viewport-panel">
+    <div class="panel-head"><span>3D VEHICLE VIEWPORT</span><span>WAREHOUSE ENVIRONMENT / INTERACTIVE</span></div>
+    <div id="viewport">
+      <div class="hud">
+        <div class="hud-chip">VELOCITY <strong id="hudSpeed">0.0 km/h</strong></div>
+        <div class="hud-chip">GEAR <strong id="hudGear">N</strong></div>
+        <div class="hud-chip">CAMERA <strong id="hudCamera">CHASE</strong></div>
+        <div class="hud-chip">LOAD <strong id="hudLoad">PALLET READY</strong></div>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="key-help">
+        <span><i class="key">W</i> Forward</span><span><i class="key">S</i> Reverse</span>
+        <span><i class="key">A</i><i class="key">D</i> Rear-wheel steer</span><span><i class="key">↑</i><i class="key">↓</i> Forks</span>
+        <span><i class="key">T</i><i class="key">G</i> Tilt</span><span><i class="key">P</i> Pick / Drop</span><span><i class="key">SPACE</i> Brake</span>
+        <span><i class="key">1</i><i class="key">2</i><i class="key">3</i> Fork presets</span><span><i class="key">X</i> Level mast</span>
+      </div>
+      <div class="camera-buttons">
+        <button class="active" data-camera="chase">CHASE</button>
+        <button data-camera="fpv">FPV</button>
+        <button data-camera="free">WALKAROUND</button>
+      </div>
+    </div>
+  </section>
+  <aside class="engineering">
+    <div class="eng-head"><div><h2>ENGINEERING TELEMETRY</h2><small>Live transform &amp; component measurements</small></div><span class="live">● LIVE</span></div>
+    <section class="section">
+      <div class="section-title"><span>FORKLIFT SIDE ELEVATION</span><span>SIDE VIEW / NOT TO SCALE</span></div>
+      <div class="diagram-wrap">
+        <svg id="diagram" viewBox="0 0 440 230" role="img" aria-label="Live forklift side elevation diagram">
+          <defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#1b2a36" stroke-width="1"/></pattern></defs>
+          <rect width="440" height="230" fill="url(#grid)"/>
+          <path d="M12 190H428" stroke="#728391" stroke-width="1.5"/>
+          <text x="14" y="15" fill="#8396a7" font-size="9">SIDE ELEVATION · LIVE COMPONENT POSITION</text>
+          <g id="schematicForklift">
+            <circle cx="112" cy="176" r="17" fill="#18232d" stroke="#9aa9b6" stroke-width="3"/><circle cx="112" cy="176" r="6" fill="#718392"/>
+            <circle cx="247" cy="176" r="17" fill="#18232d" stroke="#9aa9b6" stroke-width="3"/><circle cx="247" cy="176" r="6" fill="#718392"/>
+            <path d="M87 151 L97 112 L217 112 L259 151 L259 164 L88 164Z" fill="#c78d1b" stroke="#f5c75b" stroke-width="2"/>
+            <path d="M110 112 L126 70 L183 70 L203 112Z" fill="#253542" stroke="#9caeba" stroke-width="2"/>
+            <path d="M126 70L137 37L177 37L190 70" fill="none" stroke="#e3ad35" stroke-width="5"/>
+            <g id="mastGroup" transform="rotate(0 270 158)">
+              <path d="M268 158L285 24" stroke="#c6d0d8" stroke-width="8" stroke-linecap="round"/>
+              <path d="M280 158L297 24" stroke="#8b9aa7" stroke-width="5" stroke-linecap="round"/>
+              <g id="carriageGroup" transform="translate(0 0)">
+                <path d="M276 76L306 76L306 112L276 112Z" fill="#d7a12b" stroke="#ffe09a" stroke-width="2"/>
+                <path id="forkLine1" d="M304 109L377 109L377 115L304 115Z" fill="#d6dfe6" stroke="#fff" stroke-width="1"/>
+                <path id="forkLine2" d="M304 117L365 117L365 122L304 122Z" fill="#aab8c3"/>
+              </g>
+            </g>
+            <path d="M95 100L72 82" stroke="#f5b82e" stroke-width="1.2"/><text x="17" y="78" fill="#f5c75b" font-size="10">CHASSIS</text>
+            <path d="M292 32L330 23" stroke="#f5b82e" stroke-width="1.2"/><text x="334" y="25" fill="#f5c75b" font-size="10">MAST</text>
+            <path d="M355 111L385 91" stroke="#f5b82e" stroke-width="1.2"/><text x="387" y="90" fill="#f5c75b" font-size="10">FORKS</text>
+          </g>
+          <text x="14" y="215" fill="#8294a3" font-size="9">GROUND DATUM</text>
+          <text id="diagramTilt" x="345" y="215" fill="#f5c75b" font-size="10">TILT 0.0°</text>
+        </svg>
+      </div>
+    </section>
+    <section class="section">
+      <div class="section-title"><span>VEHICLE STATE</span><span>METRIC UNITS</span></div>
+      <div class="metric-grid">
+        <div class="metric"><label>Travel speed</label><strong id="mSpeed">0.0 km/h</strong></div>
+        <div class="metric"><label>Rear wheel angle</label><strong id="mSteer">0.0 °</strong></div>
+        <div class="metric"><label>Fork elevation</label><strong id="mFork">0.00 m</strong></div>
+        <div class="metric"><label>Mast tilt</label><strong id="mTilt">0.0 °</strong></div>
+      </div>
+    </section>
+    <section class="section">
+      <div class="section-title"><span>WORLD TRANSFORM</span><span>THREE.JS</span></div>
+      <div class="axes">
+        <div class="axis"><label>POSITION X</label><strong id="posX">0.00 m</strong></div>
+        <div class="axis"><label>POSITION Y</label><strong id="posY">0.00 m</strong></div>
+        <div class="axis"><label>POSITION Z</label><strong id="posZ">0.00 m</strong></div>
+        <div class="axis"><label>ROTATION X</label><strong id="rotX">0.0°</strong></div>
+        <div class="axis"><label>ROTATION Y</label><strong id="rotY">0.0°</strong></div>
+        <div class="axis"><label>ROTATION Z</label><strong id="rotZ">0.0°</strong></div>
+      </div>
+    </section>
+    <section class="section">
+      <div class="section-title"><span>HYDRAULIC / ATTACHMENT</span><span>MANUAL INPUT</span></div>
+      <div class="range-row"><label for="forkSlider">Fork elevation</label><strong id="forkRange">0.00 m</strong></div>
+      <input id="forkSlider" type="range" min="0" max="2.8" step="0.01" value="0">
+      <div class="range-row"><label for="tiltSlider">Mast tilt</label><strong id="tiltRange">0.0°</strong></div>
+      <input id="tiltSlider" type="range" min="-8" max="12" step="0.1" value="0">
+      <div class="range-row"><label for="spacingSlider">Fork spacing</label><strong id="spacingRange">0.62 m</strong></div>
+      <input id="spacingSlider" type="range" min="0.25" max="0.9" step="0.01" value="0.62">
+    </section>
+    <section class="section">
+      <div class="section-title"><span>SHIFT TASKS</span><span id="taskState">IDLE</span></div>
+      <div class="metric-grid">
+        <div class="metric"><label>Score</label><strong id="mScore">0</strong></div>
+        <div class="metric"><label>Time left</label><strong id="mTime">--</strong></div>
+        <div class="metric"><label>Deliveries</label><strong id="mDeliv">0</strong></div>
+        <div class="metric"><label>Combo</label><strong id="mCombo">x1</strong></div>
+      </div>
+      <p id="taskText" style="font-size:11px;color:var(--muted);margin:9px 0">Press START SHIFT to begin.</p>
+      <button id="shiftBtn">START SHIFT</button>
+    </section>
+    <section class="section">
+      <div class="section-title"><span>SESSION</span><span>PROTOTYPE</span></div>
+      <div style="display:flex;gap:7px;flex-wrap:wrap"><button id="resetBtn">RESET VEHICLE</button><button id="loadBtn">PICK / DROP LOAD</button><button id="stopBtn">EMERGENCY STOP</button></div>
+      <p style="font-size:10px;color:var(--muted);margin:9px 0 0">Prototype dynamics only. Not a certified forklift training or safety simulator.</p>
+    </section>
+  </aside>
+</main>
+<footer class="footer"><span><b>FORKLIFT STUDIO</b> · Interactive forklift engineering simulator</span><span>Keyboard input · Three-dimensional scene · Live properties</span></footer>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const host=document.getElementById('viewport');
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x141c24);
+scene.fog=new THREE.Fog(0x141c24,35,110);
+const camera=new THREE.PerspectiveCamera(55,1,.1,180);
+camera.position.set(7,5,8);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.05;
+host.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xcfe3ff,0x2a2f35,.5));
+const sun=new THREE.DirectionalLight(0xfff0d6,.95);
+sun.position.set(-14,26,10);sun.castShadow=true;
+sun.shadow.mapSize.set(4096,4096);
+sun.shadow.camera.left=-32;sun.shadow.camera.right=32;sun.shadow.camera.top=32;sun.shadow.camera.bottom=-32;
+sun.shadow.camera.near=1;sun.shadow.camera.far=80;sun.shadow.bias=-.0004;sun.shadow.normalBias=.03;
+scene.add(sun);
+// Image-based lighting: a small light-box room baked with PMREM for realistic reflections on paint, steel and floor.
+(function(){
+ const env=new THREE.Scene();env.background=new THREE.Color(0x1b232b);
+ const hot=new THREE.MeshBasicMaterial({color:new THREE.Color(0xffeccc).multiplyScalar(7)});
+ for(let i=-3;i<=3;i++)for(const z of [-10,0,10]){const p=new THREE.Mesh(new THREE.BoxGeometry(5,.1,.6),hot);p.position.set(i*7,14,z);env.add(p);}
+ const wall=new THREE.MeshBasicMaterial({color:0x3a4650,side:THREE.BackSide});
+ env.add(new THREE.Mesh(new THREE.BoxGeometry(90,30,90),wall));
+ const g=new THREE.Mesh(new THREE.BoxGeometry(90,.1,90),new THREE.MeshBasicMaterial({color:0x2c343b}));g.position.y=-1;env.add(g);
+ const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(env,.04).texture;pm.dispose();
+})();
+const mat=(color,roughness=.72,metalness=.04)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+const yellow=new THREE.MeshPhysicalMaterial({color:0xf2b51f,roughness:.38,metalness:.1,clearcoat:.7,clearcoatRoughness:.16}),yellowDark=new THREE.MeshPhysicalMaterial({color:0xc98a12,roughness:.45,metalness:.1,clearcoat:.4,clearcoatRoughness:.25});
+const dark=mat(0x202a31),rubber=mat(0x111518,.95),steel=mat(0x9eabb4,.32,.72);
+const blackSteel=mat(0x38434b,.48,.65),seatMat=mat(0x252a2d,.9);
+const lampMat=new THREE.MeshStandardMaterial({color:0xfff0c5,emissive:0xffc65b,emissiveIntensity:1.2});
+
+function box(parent,w,h,d,x,y,z,material,cast=true){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+ m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=true;parent.add(m);return m;
+}
+function cylinder(parent,r1,r2,h,x,y,z,material,segments=24){
+ const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,segments),material);
+ m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+}
+function beam(parent,a,b,r,material,segments=10){
+ const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),delta=B.clone().sub(A);
+ const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,delta.length(),segments),material);
+ m.position.copy(A.add(B).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
+ m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+}
+
+// Warehouse environment (procedural textures + instanced racking).
+function canvasTex(w,h,draw,rx=1,ry=1,srgb=true){
+ const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
+ t.anisotropy=renderer.capabilities.getMaxAnisotropy();if(srgb)t.encoding=THREE.sRGBEncoding;return t;
+}
+const rnd=Math.random;
+const floorTex=canvasTex(1024,1024,(g,w,h)=>{
+ g.fillStyle='#454d54';g.fillRect(0,0,w,h);
+ for(let i=0;i<26;i++){const x=rnd()*w,y=rnd()*h,r=40+rnd()*130,gr=g.createRadialGradient(x,y,0,x,y,r);const d=rnd()<.5;
+  gr.addColorStop(0,d?'rgba(20,24,28,.16)':'rgba(120,130,138,.12)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(x-r,y-r,r*2,r*2);}
+ for(let i=0;i<9000;i++){g.fillStyle=`rgba(${rnd()<.5?'255,255,255':'0,0,0'},${rnd()*.07})`;g.fillRect(rnd()*w,rnd()*h,1+rnd()*2,1+rnd()*2);}
+ for(let i=0;i<14;i++){g.strokeStyle='rgba(10,12,14,.22)';g.lineWidth=2+rnd()*5;g.beginPath();const y=rnd()*h;g.moveTo(0,y);g.bezierCurveTo(w*.3,y+rnd()*60-30,w*.7,y+rnd()*60-30,w,y+rnd()*40-20);g.stroke();}
+ g.strokeStyle='#22282d';g.lineWidth=6;g.strokeRect(0,0,w,h);g.strokeStyle='rgba(255,255,255,.05)';g.lineWidth=2;g.strokeRect(5,5,w-10,h-10);
+},14,14);
+const floorMesh=new THREE.Mesh(new THREE.PlaneGeometry(110,110),new THREE.MeshStandardMaterial({map:floorTex,roughness:.46,metalness:.12}));
+floorMesh.rotation.x=-Math.PI/2;floorMesh.receiveShadow=true;scene.add(floorMesh);
+
+const cartonTex=canvasTex(128,128,(g,w,h)=>{
+ g.fillStyle='#c39b6a';g.fillRect(0,0,w,h);
+ for(let i=0;i<500;i++){g.fillStyle=`rgba(${rnd()<.5?'90,60,30':'255,230,190'},${rnd()*.1})`;g.fillRect(rnd()*w,rnd()*h,rnd()*14,1);}
+ g.fillStyle='rgba(225,205,160,.9)';g.fillRect(w/2-7,0,14,h);
+ g.fillStyle='#f1f1ec';g.fillRect(12,16,42,30);g.fillStyle='#2b2b2b';for(let i=0;i<5;i++)g.fillRect(16,21+i*5,12+rnd()*22,2);
+ g.strokeStyle='rgba(60,40,20,.5)';g.lineWidth=2;g.strokeRect(1,1,w-2,h-2);
+});
+const wallTex=canvasTex(128,256,(g,w,h)=>{
+ for(let x=0;x<w;x+=16){const gr=g.createLinearGradient(x,0,x+16,0);gr.addColorStop(0,'#59666f');gr.addColorStop(.5,'#8b99a3');gr.addColorStop(1,'#4a565f');g.fillStyle=gr;g.fillRect(x,0,16,h);}
+ const v=g.createLinearGradient(0,0,0,h);v.addColorStop(0,'rgba(0,0,0,.35)');v.addColorStop(.3,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.35)');g.fillStyle=v;g.fillRect(0,0,w,h);
+},40,1);
+const wallTexS=wallTex.clone();wallTexS.needsUpdate=true;wallTexS.repeat.set(40,1);
+
+const upMat=mat(0x1b5fa6,.42,.4),beamMat=mat(0xe8721a,.38,.4),braceMat=mat(0x2a6db3,.5,.35),baseMat=mat(0x2b3238,.6,.5);
+const woodMat=mat(0xa57b4a,.85),woodDk=mat(0x7a5833,.9),paint=mat(0xe9bd2e,.5,.05),paintW=mat(0xd9dde0,.5,.05),paintG=mat(0x3fae6f,.5,.05);
+const cartonMat=new THREE.MeshStandardMaterial({map:cartonTex,roughness:.85,metalness:0});
+const wrapB=new THREE.MeshStandardMaterial({color:0xc9dae2,roughness:.18,metalness:0,transparent:true,opacity:.2,depthWrite:false});wrapB.userData.noShadow=true;
+const colMat=mat(0x6b7885,.45,.55),truss=mat(0x3a4650,.55,.5),fixture=new THREE.MeshBasicMaterial({color:new THREE.Color(0xfff3d6).multiplyScalar(2.2)});
+const carton=mat(0xaeb9c0);
+
+const batch=new Map(),dummy=new THREE.Object3D();
+function B(m,w,h,d,x,y,z,ry=0,rx=0,rz=0,col=null){let b=batch.get(m);if(!b){b={m,it:[]};batch.set(m,b);}b.it.push([w,h,d,x,y,z,ry,rx,rz,col]);}
+function flushBatches(){
+ const g=new THREE.BoxGeometry(1,1,1);
+ for(const b of batch.values()){
+  const im=new THREE.InstancedMesh(g,b.m,b.it.length);
+  b.it.forEach((t,i)=>{dummy.position.set(t[3],t[4],t[5]);dummy.rotation.set(t[7],t[6],t[8]);dummy.scale.set(t[0],t[1],t[2]);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);if(t[9])im.setColorAt(i,t[9]);});
+  const ns=b.m.userData.noShadow;im.castShadow=!ns;im.receiveShadow=!ns;scene.add(im);
+ }
+ batch.clear();
+}
+const tint=()=>{const v=.74+rnd()*.26;return new THREE.Color(v,v*(.94+rnd()*.06),v*(.84+rnd()*.12));};
+function palletLoad(cx,y,cz,ry,layers){
+ const c=Math.cos(ry),s=Math.sin(ry);
+ const P=(ox,oy,oz,w,h,d,m,col)=>B(m,w,h,d,cx+ox*c+oz*s,y+oy,cz-ox*s+oz*c,ry,0,0,col);
+ P(0,.145,0,1.2,.03,1.0,woodMat);
+ for(const o of [-.42,0,.42])P(0,.065,o,1.2,.13,.1,woodDk);
+ for(const o of [-.55,0,.55])P(o,.145,0,.09,.03,1.0,woodDk);
+ for(let l=0;l<layers;l++)for(const ox of [-.3,.3])for(const oz of [-.25,.25]){if(rnd()<.05)continue;P(ox,.16+.19+l*.38,oz,.58,.37,.48,cartonMat,tint());}
+ P(0,.16+layers*.19,0,1.22,layers*.38+.02,1.02,wrapB);
+}
+function buildRack(cx){
+ const bays=13,bw=2.8,depth=1.2,H=6.3,z0=-18.2,lv=[.22,1.87,3.52,5.17];
+ for(let i=0;i<=bays;i++){
+  const z=z0+i*bw;
+  for(const o of [-1,1]){B(upMat,.1,H,.1,cx+o*depth/2,H/2,z);B(baseMat,.22,.025,.22,cx+o*depth/2,.0125,z);}
+  for(let k=0,y=.3;y<H-.9;y+=.9,k++){
+   B(braceMat,depth,.035,.035,cx,y,z);
+   B(braceMat,Math.hypot(depth,.9),.035,.035,cx,y+.45,z,0,0,Math.atan2(.9,depth)*(k%2?1:-1));
+  }
+ }
+ for(let i=0;i<bays;i++){const zc=z0+bw*(i+.5);
+  for(const y of lv){
+   for(const o of [-1,1])B(beamMat,bw-.06,.13,.06,cx+o*depth/2,y,zc);
+   for(const dz of [-.7,.7]){if(rnd()<.1)continue;palletLoad(cx,y+.065,zc+dz,0,2+Math.floor(rnd()*2));}
+  }
+ }
+}
+for(const sg of [-1,1])for(const a of [13,14.4,19,20.4])buildRack(sg*a);
+
+// Floor pallets in the centre of the warehouse.
+for(let i=0;i<12;i++){palletLoad(((i%4)-1.5)*2.5,0,Math.floor(i/4)*-4-8,(rnd()-.5)*.12,2+(i%3));}
+// Floor markings.
+for(const x of [-5.6,5.6])B(paint,.14,.012,44,x,.008,0);
+for(const x of [-12,12])B(paintG,.1,.012,44,x,.008,0);
+for(let z=-20;z<=20;z+=4)B(paintW,.09,.012,1.8,0,.008,z);
+// Columns with yellow base guards, roof trusses and LED high-bays.
+for(let x=-18;x<=18;x+=6)for(const z of [-23,23]){B(colMat,.28,8.5,.28,x,4.25,z);B(paint,.5,.9,.5,x,.45,z);}
+for(let x=-18;x<=18;x+=6)B(truss,.25,.45,50,x,8.6,0);
+for(let z=-20;z<=20;z+=8)B(truss,48,.15,.15,0,8.25,z);
+for(let x=-16;x<=16;x+=8)for(let z=-16;z<=16;z+=8)B(fixture,.4,.06,3,x,8.0,z);
+flushBatches();
+const roof=new THREE.Mesh(new THREE.BoxGeometry(50,.2,52),mat(0x20272d,.9));roof.position.y=9;scene.add(roof);
+for(const x of [-24,24])box(scene,.3,9,50,x,4.5,0,new THREE.MeshStandardMaterial({map:wallTex,roughness:.6,metalness:.5}));
+for(const z of [-25,25])box(scene,48,9,.3,0,4.5,z,new THREE.MeshStandardMaterial({map:wallTexS,roughness:.6,metalness:.5}));
+for(const x of [-8,8])for(const z of [-9,9]){const l=new THREE.PointLight(0xffe6bd,.9,26,2);l.position.set(x,7.2,z);scene.add(l);}
+
+// Interactive printer-paper pallet. The runner gaps are sized for the two fork blades.
+const loadPallet=new THREE.Group();
+scene.add(loadPallet);
+loadPallet.position.set(0,0,4.8);
+const wood=mat(0x9a7045);
+const paperWhite=mat(0xe5e8e8,.88);
+const wrapMat=new THREE.MeshStandardMaterial({color:0xb9c8cf,roughness:.45,transparent:true,opacity:.22});
+for(const x of [-.49,0,.49])box(loadPallet,.13,.12,1.12,x,.06,0,wood);
+for(const z of [-.48,-.12,.24,.48])box(loadPallet,1.18,.10,.12,0,.17,z,wood);
+for(let row=0;row<2;row++){
+  for(let col=0;col<2;col++){
+    box(loadPallet,.53,.48,.48,(col-.5)*.55,.46+row*.48,(row-.5)*.50,paperWhite);
+    box(loadPallet,.535,.025,.485,(col-.5)*.55,.22+row*.48,(row-.5)*.50,carton);
+  }
+}
+box(loadPallet,1.14,1.42,1.08,0,.78,0,wrapMat,false);
+let loadAttached=false;
+let loadAvailable=true;
+
+// Forklift: front is +Z. Rear axle is the steering axle, as on a counterbalance forklift.
+const vehicle=new THREE.Group();scene.add(vehicle);
+const chassis=new THREE.Group();vehicle.add(chassis);
+box(chassis,2.0,.52,2.95,0,.92,-.02,yellow);
+box(chassis,1.65,.18,1.48,0,1.23,.15,dark);
+box(chassis,1.48,.08,1.25,0,1.34,.12,mat(0x303b43));
+box(chassis,1.94,.86,.94,0,.99,-1.12,yellow);
+box(chassis,1.82,.22,.78,0,1.38,-1.16,yellowDark);
+box(chassis,1.48,.13,.16,0,.55,-1.61,dark);
+box(chassis,1.15,.12,.12,0,1.02,-1.61,blackSteel);
+box(chassis,1.62,.16,.88,0,1.38,-.62,yellow);
+for(const x of [-1,1]){
+ box(chassis,.12,.12,.48,x*.78,.55,-.25,dark);
+ box(chassis,.12,.08,.38,x*.82,.66,-.22,steel);
+}
+box(chassis,.62,.16,.62,0,1.48,-.05,seatMat);
+const seatBack=box(chassis,.62,.68,.16,0,1.82,-.34,seatMat);seatBack.rotation.x=-.12;
+box(chassis,.7,.1,.18,0,1.36,.25,dark);
+box(chassis,.92,.22,.28,0,1.63,.56,dark);
+beam(chassis,[0,1.68,.5],[0,2.05,.78],.045,blackSteel,12);
+const steeringWheel=new THREE.Mesh(new THREE.TorusGeometry(.23,.025,8,28),dark);
+steeringWheel.position.set(0,2.07,.8);steeringWheel.rotation.x=.9;steeringWheel.castShadow=true;chassis.add(steeringWheel);
+for(const x of [-.69,.69]){
+ beam(chassis,[x,1.45,-.48],[x,3.05,-.72],.065,dark);
+ beam(chassis,[x,1.5,.72],[x,3.05,.72],.065,dark);
+}
+box(chassis,1.62,.13,1.42,0,3.08,0,dark);
+box(chassis,1.52,.055,1.32,0,3.17,0,blackSteel);
+beam(chassis,[.76,2.4,.58],[.94,2.62,.58],.025,blackSteel);
+box(chassis,.2,.12,.06,.98,2.65,.58,steel);
+cylinder(chassis,.055,.055,.55,.78,2.03,-.72,blackSteel,12);
+cylinder(chassis,.075,.075,.08,.78,2.31,-.72,dark,12);
+for(const x of [-.72,.72]){
+ box(chassis,.18,.13,.08,x,1.28,-1.61,lampMat);
+ box(chassis,.14,.12,.08,x,1.28,1.34,lampMat);
+}
+box(chassis,1.98,.18,.18,0,.62,1.38,dark);
+box(chassis,1.98,.18,.18,0,.62,-1.63,dark);
+for(const x of [-1,1]){
+  box(chassis,.035,.34,.48,x*.985,1.02,-.35,blackSteel);
+  for(let i=0;i<4;i++)box(chassis,.045,.025,.34,x*1.006,1.02+i*.065,-.35,steel,false);
+  box(chassis,.035,.22,.42,x*.985,1.03,-.88,yellowDark);
+}
+box(chassis,1.25,.045,.07,0,1.48,1.39,lampMat,false);
+box(chassis,.72,.055,.055,0,1.44,-1.61,lampMat,false);
+box(chassis,.76,.28,.035,0,.94,1.493,dark);
+for(let i=0;i<6;i++)box(chassis,.62,.018,.018,0,.84+i*.04,1.516,steel,false);
+box(chassis,.24,.12,.035,0,1.18,1.5,blackSteel,false);
+
+// Tyres with sidewalls, hubs and visible tread blocks.
+const wheelPivots=[];
+const wheelRadius=.47;
+function makeWheel(x,z,rear){
+ const pivot=new THREE.Group();pivot.position.set(x,.53,z);chassis.add(pivot);
+ if(rear){
+  box(pivot,.22,.23,.24,0,0,0,yellowDark);
+  const steeringArm=box(pivot,.34,.075,.11,Math.sign(x)*.13,.08,-.13,blackSteel);
+  steeringArm.rotation.y=Math.sign(x)*-.18;
+ }
+ const spin=new THREE.Group();pivot.add(spin);
+ const tire=cylinder(spin,wheelRadius,wheelRadius,rear?.38:.32,0,0,0,rubber,40);tire.rotation.z=Math.PI/2;
+ const sideOuter=cylinder(spin,rear?.29:.25,rear?.29:.25,rear?.405:.345,0,0,0,blackSteel,40);sideOuter.rotation.z=Math.PI/2;
+ const hub=cylinder(spin,rear?.20:.17,rear?.20:.17,rear?.42:.36,0,0,0,steel,32);hub.rotation.z=Math.PI/2;
+ const cap=cylinder(spin,.085,.085,rear?.435:.375,0,0,0,dark,24);cap.rotation.z=Math.PI/2;
+ const treadMat=mat(0x252a2d,.98);
+ for(let i=0;i<32;i++){
+  const a=i/32*Math.PI*2;
+  const tread=box(spin,rear?.42:.35,.055,.075,0,Math.sin(a)*.455,Math.cos(a)*.455,treadMat,false);
+  tread.rotation.x=-a;
+ }
+ wheelPivots.push({pivot,rear,spin});
+}
+for(const x of [-1.02,1.02]){makeWheel(x,1.05,false);makeWheel(x,-1.08,true);}
+
+// Front mast assembly.
+const mastPivot=new THREE.Group();mastPivot.position.set(0,0,1.48);vehicle.add(mastPivot);
+const mastFrame=new THREE.Group();mastPivot.add(mastFrame);
+for(const x of [-.72,.72]){
+ box(mastFrame,.15,3.18,.2,x,1.62,0,blackSteel);
+ box(mastFrame,.055,3.02,.22,x,1.62,.13,steel);
+ box(mastFrame,.11,2.55,.13,x*.78,1.62,-.1,yellowDark);
+ box(mastFrame,.23,.13,.25,x,3.2,0,yellow);
+ box(mastFrame,.25,.25,.32,x,.25,-.02,blackSteel);
+}
+box(mastFrame,1.55,.12,.22,0,3.22,0,steel);
+const carriage=new THREE.Group();carriage.position.set(0,.18,.19);mastFrame.add(carriage);
+box(carriage,1.48,.25,.18,0,0,.03,yellow);
+box(carriage,1.22,.1,.12,0,.19,.12,steel);
+for(const x of [-.57,.57])box(carriage,.075,.88,.09,x,.55,-.02,steel);
+box(carriage,1.2,.07,.09,0,.98,-.02,steel);
+for(const x of [-.62,.62]){
+ const roller=cylinder(carriage,.09,.09,.12,x,.08,-.02,dark,16);roller.rotation.z=Math.PI/2;
+}
+const forkMat=mat(0xcbd2d7,.28,.78),forks=[];
+for(const x of [-.31,.31]){
+ const fork=new THREE.Group();fork.position.set(x,-.1,.22);carriage.add(fork);
+ box(fork,.15,.13,1.52,0,0,.78,forkMat);
+ box(fork,.15,.43,.15,0,.21,.08,forkMat);
+ const tip=box(fork,.145,.105,.28,0,-.012,1.63,forkMat);tip.rotation.x=-.035;
+ forks.push(fork);
+}
+const hydraulicRams=[];
+for(const x of [-.48,.48]){
+ const ram=cylinder(mastFrame,.065,.065,1.75,x,1.35,-.18,steel,16);ram.rotation.x=-.1;
+ const rod=cylinder(mastFrame,.027,.027,1.28,x,2.02,-.18,blackSteel,12);rod.rotation.x=-.1;
+ hydraulicRams.push({ram,rod});
+ beam(mastFrame,[x,2.92,.19],[x,1.0,.19],.018,dark,8);
+}
+
+const orbit=new THREE.OrbitControls(camera,renderer.domElement);
+orbit.enableDamping=true;orbit.target.set(0,1.25,.2);orbit.maxPolarAngle=Math.PI*.49;orbit.minDistance=2.5;orbit.maxDistance=24;
+let cameraMode='chase';
+const keys={};
+let speed=0,steer=0,forkHeight=0,mastTilt=0,forkSpacing=.62,forkTarget=null;
+const maxSpeed=4.8,maxSteer=.72,wheelBase=2.13;
+const clock=new THREE.Clock();
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const deg=r=>r*180/Math.PI;
+const damp=(a,b,l,dt)=>a+(b-a)*(1-Math.exp(-l*dt));
+
+const els={};
+function put(id,v){(els[id]||=document.getElementById(id)).textContent=v;}
+
+function updateLoadStatus(){
+  put('hudLoad',loadAttached?'CARRYING':loadAvailable?'PALLET READY':'DROPPED');
+}
+function toggleLoad(){
+  if(loadAttached){
+    if(forkHeight>.3){put('hudLoad','LOWER TO DROP');return;}
+    scene.attach(loadPallet);
+    loadPallet.position.y=0;loadPallet.rotation.x=0;loadPallet.rotation.z=0;
+    loadAttached=false;loadAvailable=true;
+    if(shift.on&&Math.hypot(loadPallet.position.x-zone.position.x,loadPallet.position.z-zone.position.z)<.9)deliver();
+    updateLoadStatus();return;
+  }
+  if(!loadAvailable)return;
+  const palletLocal=vehicle.worldToLocal(loadPallet.getWorldPosition(new THREE.Vector3()));
+  const yawDiff=((vehicle.rotation.y-loadPallet.rotation.y+Math.PI/2)%Math.PI+Math.PI)%Math.PI-Math.PI/2;
+  const aligned=Math.abs(palletLocal.x)<.48&&palletLocal.z>2.65&&palletLocal.z<3.55&&Math.abs(yawDiff)<.3;
+  if(!aligned||Math.abs(speed)>.12||forkHeight>.22){put('hudLoad','ALIGN / LOWER');return;}
+  carriage.add(loadPallet);
+  loadPallet.position.set(0,-.03,1.43);loadPallet.rotation.set(0,0,0);
+  loadAttached=true;loadAvailable=false;updateLoadStatus();
+}
+document.getElementById('loadBtn').addEventListener('click',toggleLoad);
+function setCamera(mode){
+ cameraMode=mode;
+ document.querySelectorAll('[data-camera]').forEach(b=>b.classList.toggle('active',b.dataset.camera===mode));
+ document.getElementById('hudCamera').textContent=mode.toUpperCase();
+ orbit.enabled=mode==='free';
+}
+document.querySelectorAll('[data-camera]').forEach(b=>b.addEventListener('click',()=>setCamera(b.dataset.camera)));
+function reset(){
+ vehicle.position.set(0,0,0);vehicle.rotation.set(0,0,0);speed=0;steer=0;forkHeight=0;mastTilt=0;forkSpacing=.62;forkTarget=null;
+ document.getElementById('forkSlider').value=0;document.getElementById('tiltSlider').value=0;document.getElementById('spacingSlider').value=.62;
+}
+document.getElementById('resetBtn').addEventListener('click',reset);
+document.getElementById('stopBtn').addEventListener('click',()=>{speed=0;});
+document.getElementById('forkSlider').addEventListener('input',e=>{forkTarget=null;forkHeight=+e.target.value;});
+document.getElementById('tiltSlider').addEventListener('input',e=>mastTilt=+e.target.value);
+document.getElementById('spacingSlider').addEventListener('input',e=>forkSpacing=+e.target.value);
+window.addEventListener('keydown',e=>{
+ const k=e.key.toLowerCase();keys[k]=true;
+ if(['arrowup','arrowdown',' '].includes(k))e.preventDefault();
+ if(k==='c')setCamera(cameraMode==='chase'?'fpv':cameraMode==='fpv'?'free':'chase');
+ if(k==='r')reset();
+ if(k==='p'&&!e.repeat)toggleLoad();
+ if(k==='1')forkTarget=0;
+ if(k==='2')forkTarget=.3;
+ if(k==='3')forkTarget=1.6;
+ if(k==='x')mastTilt=0;
+});
+window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+window.addEventListener('blur',()=>Object.keys(keys).forEach(k=>keys[k]=false));
+
+function update(dt){
+ const throttle=(keys.w?1:0)-(keys.s?1:0);
+ if(keys[' '])speed=damp(speed,0,13,dt);
+ else if(throttle)speed=clamp(speed+throttle*maxSpeed*1.05*dt,-maxSpeed*.42,maxSpeed);
+ else speed=damp(speed,0,1.8,dt);
+ const steerInput=(keys.d?1:0)-(keys.a?1:0);
+ steer=damp(steer,steerInput*maxSteer,5.5,dt);
+ const rearSteer=-steer;
+ for(const w of wheelPivots){
+  w.pivot.rotation.y=w.rear?rearSteer:0;
+  w.spin.rotation.x+=speed*dt/wheelRadius;
+ }
+ const yawRate=-speed*Math.tan(rearSteer)/wheelBase;
+ steeringWheel.rotation.z=.9;
+ steeringWheel.rotation.y=steer*1.35;
+ vehicle.rotation.y+=yawRate*dt;
+ vehicle.position.x+=Math.sin(vehicle.rotation.y)*speed*dt;
+ vehicle.position.z+=Math.cos(vehicle.rotation.y)*speed*dt;
+ vehicle.position.x=clamp(vehicle.position.x,-11.8,11.8);vehicle.position.z=clamp(vehicle.position.z,-21,21);
+ if(keys.arrowup||keys.arrowdown)forkTarget=null;
+ if(keys.arrowup)forkHeight+=1.0*dt;
+ if(keys.arrowdown)forkHeight-=1.0*dt;
+ if(forkTarget!==null){
+  const diff=forkTarget-forkHeight,step=1.4*dt;
+  forkHeight+=Math.abs(diff)<step?diff:Math.sign(diff)*step;
+  if(Math.abs(diff)<.005)forkTarget=null;
+ }
+ forkHeight=clamp(forkHeight,0,2.8);
+ if(keys.t)mastTilt=clamp(mastTilt+12*dt,-8,12);
+ if(keys.g)mastTilt=clamp(mastTilt-12*dt,-8,12);
+ mastPivot.rotation.x=THREE.MathUtils.degToRad(mastTilt);
+ carriage.position.y=.18+forkHeight;
+ forks[0].position.x=-forkSpacing/2;forks[1].position.x=forkSpacing/2;
+ for(const h of hydraulicRams){h.rod.position.y=1.75+forkHeight*.43;}
+ document.getElementById('forkSlider').value=forkHeight;
+ document.getElementById('tiltSlider').value=mastTilt;
+ document.getElementById('spacingSlider').value=forkSpacing;
+}
+const followPos=new THREE.Vector3(),lookPos=new THREE.Vector3();
+function updateCamera(dt){
+ if(cameraMode==='free'){
+  orbit.target.lerp(vehicle.position.clone().add(new THREE.Vector3(0,1.25,0)),1-Math.pow(.001,dt));orbit.update();return;
+ }
+ const forward=new THREE.Vector3(Math.sin(vehicle.rotation.y),0,Math.cos(vehicle.rotation.y));
+ if(cameraMode==='chase'){
+  followPos.copy(vehicle.position).addScaledVector(forward,-7.5);followPos.y+=4.4;
+  lookPos.copy(vehicle.position).add(new THREE.Vector3(0,1.35,0)).addScaledVector(forward,1.0);
+ }else{
+  followPos.copy(vehicle.position).add(new THREE.Vector3(0,2.45,0)).addScaledVector(forward,.35);
+  lookPos.copy(followPos).addScaledVector(forward,10).add(new THREE.Vector3(0,-.3,0));
+ }
+ camera.position.lerp(followPos,1-Math.pow(.0008,dt));camera.lookAt(lookPos);
+}
+function updateTelemetry(){
+ const p=vehicle.position,r=vehicle.rotation,kmh=Math.abs(speed)*3.6;
+ put('mSpeed',kmh.toFixed(1)+' km/h');put('mSteer',deg(-steer).toFixed(1)+' °');
+ put('mFork',forkHeight.toFixed(2)+' m');put('mTilt',mastTilt.toFixed(1)+' °');
+ put('posX',p.x.toFixed(2)+' m');put('posY',p.y.toFixed(2)+' m');put('posZ',p.z.toFixed(2)+' m');
+ put('rotX',deg(r.x).toFixed(1)+'°');put('rotY',deg(r.y).toFixed(1)+'°');put('rotZ',deg(r.z).toFixed(1)+'°');
+ put('hudSpeed',kmh.toFixed(1)+' km/h');put('hudGear',speed>.08?'F':speed<-.08?'R':'N');
+ put('forkRange',forkHeight.toFixed(2)+' m');put('tiltRange',mastTilt.toFixed(1)+'°');put('spacingRange',forkSpacing.toFixed(2)+' m');
+ document.getElementById('carriageGroup').setAttribute('transform',`translate(0 ${-forkHeight*24})`);
+ document.getElementById('mastGroup').setAttribute('transform',`rotate(${-mastTilt*.72} 270 158)`);
+ put('diagramTilt','TILT '+mastTilt.toFixed(1)+'°');
+}
+function resize(){
+ const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;
+ camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);
+}
+new ResizeObserver(resize).observe(host);resize();
+
+// ---------- Shift / delivery task system ----------
+const shift={on:false,score:0,left:0,deliv:0,combo:1,task:0,penalty:false};
+const spots=[[-6,10],[6,12],[-8,-4],[7,-6],[0,16],[-9,0],[9,2],[0,-14]];
+const zone=new THREE.Mesh(new THREE.PlaneGeometry(1.7,1.7),
+  new THREE.MeshBasicMaterial({color:0x67d6a3,transparent:true,opacity:.4,side:THREE.DoubleSide}));
+zone.rotation.x=-Math.PI/2;zone.position.y=.03;zone.visible=false;scene.add(zone);
+
+function newTask(){
+  const r=()=>Math.floor(Math.random()*spots.length);
+  let a=r(),b=r();while(b===a)b=r();
+  loadPallet.position.set(spots[a][0],0,spots[a][1]);
+  loadPallet.rotation.set(0,Math.floor(Math.random()*4)*Math.PI/2,0);
+  zone.position.set(spots[b][0],.03,spots[b][1]);
+  shift.task=0;shift.penalty=false;loadAvailable=true;updateLoadStatus();
+}
+function deliver(){
+  const bonus=Math.max(0,60-Math.floor(shift.task));
+  shift.combo=(!shift.penalty&&shift.task<45)?Math.min(5,shift.combo+1):1;
+  shift.score+=Math.round((100+bonus)*shift.combo*(shift.penalty?.5:1));
+  shift.deliv++;shift.left+=15;newTask();
+}
+function startShift(){
+  if(loadAttached){scene.attach(loadPallet);loadAttached=false;}
+  reset();
+  Object.assign(shift,{on:true,score:0,left:120,deliv:0,combo:1});
+  zone.visible=true;newTask();
+  put('taskState','ACTIVE');put('shiftBtn','END SHIFT');
+}
+function endShift(){
+  shift.on=false;zone.visible=false;
+  let best=0;
+  try{best=Math.max(+localStorage.getItem('fsBest')||0,shift.score);localStorage.setItem('fsBest',best);}catch(e){best=shift.score;}
+  put('taskState','COMPLETE');put('shiftBtn','START SHIFT');
+  put('taskText',`Shift over: ${Math.round(shift.score)} pts, ${shift.deliv} deliveries. Best: ${Math.round(best)}.`);
+}
+document.getElementById('shiftBtn').addEventListener('click',()=>shift.on?endShift():startShift());
+function tickShift(dt){
+  if(!shift.on)return;
+  shift.left-=dt;shift.task+=dt;
+  if(loadAttached&&Math.abs(speed)>2.4&&forkHeight>.6){
+    shift.penalty=true;shift.score=Math.max(0,shift.score-8*dt);
+  }
+  if(shift.left<=0){shift.left=0;endShift();return;}
+  const target=loadAttached?zone.position:loadPallet.position;
+  const d=Math.hypot(vehicle.position.x-target.x,vehicle.position.z-target.z);
+  put('taskText',(loadAttached?'Deliver to the green zone, lower forks, press P':'Collect the pallet')
+    +` · ${d.toFixed(1)} m`+(shift.penalty?' · UNSAFE: slow down with raised load':''));
+  put('mScore',Math.round(shift.score));put('mTime',shift.left.toFixed(0)+' s');
+  put('mDeliv',shift.deliv);put('mCombo','x'+shift.combo);
+}
+
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04);
+ update(dt);tickShift(dt);updateCamera(dt);
+ updateTelemetry();
+ renderer.render(scene,camera);
+ put('clock',new Date().toLocaleTimeString('en-AU',{hour12:false}));
+}
+setCamera('chase');updateLoadStatus();animate();
+</script>
+</body>
+</html>
 
